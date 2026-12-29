@@ -1,0 +1,11 @@
+{
+  "name": "twinframe",
+  "version": "1.1.0",
+  "description": "Two modes above the prompt: Power shows how long your limits, context and cache will last, and Targets tracks failing checks until they pass. With alerts, recaps and an activity pane, for the desktop app and any terminal.",
+  "author": { "name": "ThirdyTapawan", "url": "https://github.com/ThirdyTapawan" },
+  "homepage": "https://github.com/ThirdyTapawan/twinframe",
+  "repository": "https://github.com/ThirdyTapawan/twinframe",
+  "license": "MIT",
+  "keywords": ["usage", "limits", "context", "prompt-cache", "cost", "alerts", "activity", "terminal"],
+  "types": "./types/index.d.ts"
+}

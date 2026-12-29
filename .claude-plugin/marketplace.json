@@ -1,0 +1,6 @@
+{
+  "name": "twinframe",
+  "owner": { "name": "ThirdyTapawan" },
+  "description": "Twinframe: your limits and your failing checks above the prompt, in two modes",
+  "plugins": [{ "name": "twinframe", "source": "./" }]
+}
