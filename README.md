@@ -1,4 +1,4 @@
-![Twinframe: Power makes your limits last, Targets tracks what broke](assets/hero.png)
+![Twinframe: Reactor makes your limits last, Breach tracks what broke](assets/hero.png)
 
 # Twinframe
 
@@ -47,12 +47,13 @@ The installers only run Claude Code's own plugin commands. Read them first if yo
 
 ## Two modes
 
-![Power shows limits, context, cache and cost. Targets shows failing checks, Claude's work and edited files.](assets/modes.png)
+![Reactor shows limits, context, cache and cost. Breach shows failing checks, Claude's work and edited files.](assets/modes.png)
 
-| | **Power** (Barbatos) | **Targets** (Ash) |
+| | **Reactor** (Barbatos) | **Breach** (Ash) |
 |---|---|---|
 | **For** | Making your limits last | Finding and fixing what broke |
-| **Only here** | **Power reserve:** your 5-hour limit counted in prompts | **Marked targets:** failed tests, builds and checks stay listed until they pass |
+| **Only here** | **Reactor charge:** your 5-hour limit counted in prompts | **Open breaches:** failed tests, builds and checks stay listed until they pass |
+| **Colours** | Claude's own in Default; white, blue and yellow in the other looks | Grey armour, a crimson and yellow stripe and visor blue, in every look |
 | **Buttons** | **Compact** shortens the chat | **Fix** and **Run checks** write a prompt for you to send; **Copy recap** sums up the session |
 
 Press a mode's name or emblem to switch, or type `/frame barbatos` or `/frame ash`.
@@ -78,7 +79,7 @@ One slim row holds the main figure of both. Press an emblem to open its mode.
 
 ![Both modes as plain text in a terminal](assets/terminal.png)
 
-Plain text on your terminal's own background, with symbols every system's fonts have. It fits itself to narrow and short windows.
+Plain text on your terminal's own background, with symbols every system's fonts have. Breach keeps Ash's colours here too: crimson, yellow, visor blue and grey. It fits itself to narrow and short windows.
 
 ## Commands
 

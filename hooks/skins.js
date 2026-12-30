@@ -1,4 +1,28 @@
-/*! Twinframe 1.1.0, MIT. A built file; see LICENSE for its notices. */
+/*! Twinframe 1.3.1, MIT. A built file; see LICENSE for its notices. */
+export const ARMOUR = {
+    ground: '#3A393D',
+    edge: '#68676D',
+    text: '#F5F3F1',
+    label: '#CBC9CE',
+    hover: '#4C4B50',
+    track: '#101619',
+    crimson: '#B52C3C',
+    yellow: '#EFC93A',
+    fill: { calm: '#39D6F5', warn: '#E6C23A', alert: '#F5505E', idle: '#6C6A71' },
+    glow: { calm: 'rgba(57,214,245,0.18)', warn: 'rgba(230,194,58,0.2)', alert: 'rgba(245,80,94,0.2)', idle: 'rgba(0,0,0,0)' },
+    ink: { calm: '#8DF0FF', warn: '#FFD94D', alert: '#FF979D', idle: '#CBC9CE' },
+};
+export const plated = (paint) => ({
+    ...paint,
+    card: ARMOUR.ground,
+    cardEdge: ARMOUR.edge,
+    text: ARMOUR.text,
+    muted: ARMOUR.label,
+    hover: ARMOUR.hover,
+    track: ARMOUR.track,
+    fill: ARMOUR.fill,
+    ink: { ...ARMOUR.ink, calm: ARMOUR.text },
+});
 export const CLEAR = 'rgba(0,0,0,0)';
 export const SHINE = 'rgba(255,255,255,0.1)';
 const catalystOf = (fill) => ({
@@ -127,11 +151,11 @@ const BARBATOS = {
 };
 const PROJECT19 = {
     id: 'project19',
-    hues: 'black, crimson and cyan',
+    hues: 'grey, yellow, visor blue and red',
     emblem: PROJECT19_EMBLEM,
     solid: {
-        sheet: '#191716',
-        edge: '#3B3634',
+        sheet: '#242326',
+        edge: '#55545A',
         head: '#7C1D28',
         headGroup: '#621620',
         headEdge: '#621620',
@@ -139,27 +163,28 @@ const PROJECT19 = {
         headMuted: '#F4CFCD',
         headHover: '#8F2A36',
         headLit: '#9C3340',
-        headLitEdge: '#E0C437',
-        card: '#242120',
-        cardEdge: '#36312F',
-        text: '#F4F1EE',
-        muted: '#B0A8A3',
-        track: '#47413E',
-        hover: '#36312F',
-        icon: '#B0A8A3',
+        headLitEdge: '#EFC93A',
+        card: ARMOUR.ground,
+        cardEdge: ARMOUR.edge,
+        text: ARMOUR.text,
+        muted: ARMOUR.label,
+        track: '#434247',
+        hover: ARMOUR.hover,
+        icon: ARMOUR.label,
         headIcon: '#F4CFCD',
-        fill: { calm: '#39B7D6', warn: '#E0C437', alert: '#FF4F5B', idle: '#6A625E' },
-        ink: { calm: '#F4F1EE', warn: '#EAD04A', alert: '#FF7A82', idle: '#B0A8A3' },
+        fill: { ...ARMOUR.fill, alert: '#FF5B68' },
+        ink: { ...ARMOUR.ink, calm: ARMOUR.text },
     },
     catalyst: catalystOf({ calm: '#1B9CC0', warn: '#CFA914', alert: '#E03A48', idle: '#868D95' }),
     glow: [
         { color: '#C02030', alpha: 0.22, x: 6, y: 10, rx: 46, ry: 210 },
         { color: '#0A6A88', alpha: 0.24, x: 96, y: 30, rx: 40, ry: 190 },
         { color: '#C02030', alpha: 0.13, x: 80, y: 330, rx: 48, ry: 210 },
-        { color: '#75670A', alpha: 0.12, x: 18, y: 340, rx: 36, ry: 170 },
+        { color: '#75670A', alpha: 0.18, x: 18, y: 340, rx: 36, ry: 170 },
     ],
     mark: '#1B9CC0',
     tag: { text: '‹19›', color: '#D23B4B' },
+    stripe: { crimson: '■■■', yellow: '//' },
     parts: { chat: '#22A9CC', setup: '#D8BA2E', tools: '#8ED6E6', memory: '#8C8785' },
 };
 export const SKINS = { barbatos: BARBATOS, project19: PROJECT19 };
@@ -167,13 +192,16 @@ export const SKIN_IDS = ['barbatos', 'project19'];
 export const FINISHES = ['default', 'solid', 'catalyst'];
 const TERMINAL = { ...PLAIN, paint: { ...PLAIN.paint, track: 'inactive' } };
 export const coatOf = (finish, skin, surface) => {
+    const isHouse = finish === 'default' && skin.id === 'barbatos';
     if (surface === 'terminal') {
-        return finish === 'default'
+        return isHouse
             ? TERMINAL
             : { ...TERMINAL, paint: { ...TERMINAL.paint, fill: { ...TERMINAL.paint.fill, calm: skin.mark } }, mark: skin.mark };
     }
-    if (finish === 'default')
-        return surface === 'desktop' ? HOUSE : PLAIN;
+    if (finish === 'default') {
+        const house = surface === 'desktop' ? HOUSE : PLAIN;
+        return isHouse ? house : { ...house, paint: { ...house.paint, fill: skin.catalyst.fill }, parts: skin.parts, mark: skin.mark };
+    }
     const isPainted = finish === 'solid' && surface === 'desktop';
     return { paint: isPainted ? skin.solid : skin.catalyst, parts: skin.parts, mark: skin.mark, lamp: SKIN_LAMP };
 };
@@ -192,5 +220,6 @@ export const backdrop = ({ glow }, height) => {
             .join('') +
         `<rect width="100" height="${Math.min(height, 70)}" fill="url(#s)"/><rect width="100" height="1" fill="url(#t)"/></svg>`);
 };
+export const STRIPE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 5" width="72" height="5"><path d="M0 0H44L39 5H0Z" fill="${ARMOUR.crimson}"/><path d="M47 0H62L57 5H42Z" fill="${ARMOUR.yellow}"/><path d="M65 0H69L64 5H60Z" fill="${ARMOUR.yellow}"/></svg>`;
 export const chevron = (isUp, color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><path d="${isUp ? 'M4 10L8 6L12 10' : 'M4 6L8 10L12 6'}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export const bell = (isOn, color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2C5.7 2.2 4.4 3.9 4.4 6C4.4 9 3.2 10.2 3.2 11.2H12.8C12.8 10.2 11.6 9 11.6 6C11.6 3.9 10.3 2.2 8 2.2ZM6.7 13.4C7 13.9 7.5 14.1 8 14.1C8.5 14.1 9 13.9 9.3 13.4"/>${isOn ? '' : '<path d="M2.4 2.4L13.6 13.6"/>'}</g></svg>`;

@@ -33,7 +33,9 @@ export type Summary = {
   step: { isNow: boolean; isFailed: boolean; text: string } | null
   /** The files edited, the newest first: how many, and the first few by name. */
   files: { count: number; names: string[] }
-  /** The steps that failed since the last prompt, and what the last of them was. */
+  /** The steps that ended since the last prompt. */
+  done: number
+  /** Those of them that failed, and what the last was. */
   failed: { count: number; last: string } | null
   /** "1 subagent, 2 commands"; empty when nothing runs on its own. */
   background: string
@@ -67,9 +69,8 @@ export type Look = {
   finish: Finish
 }
 
-/** The part of the full view shown where there is no room for all of it at once. */
-/** The pages of a small window: the first four are Power's, the others Targets'. */
-export type Page = 'power' | 'limits' | 'context' | 'cost' | 'targets' | 'work' | 'files'
+/** The part of the full view shown in a small window: the first four are Reactor's, the others Breach's. */
+export type Page = 'reactor' | 'limits' | 'context' | 'cost' | 'breach' | 'status' | 'work' | 'files'
 
 /** What one prompt took of the 5-hour limit. */
 export type Burn = {
@@ -82,8 +83,8 @@ export type Burn = {
 }
 
 /**
- * What each colourway adds to the full view, and the slim one shows of both: the white
- * machine's power reserve, and the black one's marked targets.
+ * What each mode adds to the full view, and the slim one shows of both: Reactor's charge,
+ * and Breach's failing checks.
  */
 export type Special = {
   /** About how many more prompts like the last ones the 5-hour limit holds; null before it can be told. */

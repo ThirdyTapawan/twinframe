@@ -51,7 +51,7 @@ function Install-Twinframe {
     if ($LASTEXITCODE -ne 0) { Write-Host "`nIt did not finish. See the message above." -ForegroundColor Red; return }
 
     Write-Host "`nDone. Open a new Claude Code session: the band is above the prompt." -ForegroundColor Green
-    Write-Host 'Type  /frame barbatos  for Power,  /frame ash  for Targets.'
+    Write-Host 'Type  /frame reactor  for your limits,  /frame breach  for what is failing.'
     if ($plugins -match 'session-band@') {
         Write-Host "`nYou also have session-band. If you see two bands, turn it off with:"
         Write-Host '  claude plugin disable session-band@session-band'

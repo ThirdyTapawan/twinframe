@@ -1,6 +1,6 @@
-/*! Twinframe 1.1.0, MIT. A built file; see LICENSE for its notices. */
+/*! Twinframe 1.3.1, MIT. A built file; see LICENSE for its notices. */
 import { atom, read, update } from 'claude-code';
-import { backdrop, bell, chevron, CLEAR, coatOf, dimmed, FINISHES, SHINE, SKIN_IDS, SKINS, SPAN } from './skins.js';
+import { ARMOUR, backdrop, bell, chevron, CLEAR, coatOf, dimmed, FINISHES, plated, SHINE, SKIN_IDS, SKINS, SPAN, STRIPE } from './skins.js';
 const TTL_SECONDS = { '5m': 5 * 60, '1h': 60 * 60 };
 const CACHE_TTL_S = TTL_SECONDS['1h'];
 const CACHE_NOTIFY_MINUTES = [10, 5];
@@ -15,13 +15,13 @@ const pill = { borderStyle: 'round', borderColor: CLEAR, paddingX: 0, paddingY: 
 const VALUE_COLOR = { calm: VALUE, warn: WARN, alert: ALERT, idle: MUTED };
 const TERMINAL_BAR = 10;
 const TERMINAL_PAIRED = 80;
-const TERMINAL_ROOMY = 76;
-const TERMINAL_TIGHT = 70;
-const TERMINAL_SPECIAL = 57;
+const TERMINAL_ROOMY = 77;
+const TERMINAL_TIGHT = 71;
+const TERMINAL_SPECIAL = 58;
 const TERMINAL_CACHED = 92;
 const TERMINAL_BARRED = 120;
 const TERMINAL_MARKED = 130;
-const GRAPHICAL_WIDE = 72;
+const GRAPHICAL_WIDE = 73;
 const GRAPHICAL_NARROW = 48;
 const GRAPHICAL_ROOMY = 88;
 const GRAPHICAL_SPREAD = 112;
@@ -30,24 +30,26 @@ const GRAPHICAL_WORDED = 112;
 const WHOLE_ROWS = 16;
 const NOTICE_ROWS = 15;
 const PAGE_ROWS = 8.3;
+const NAMES_BELOW_METER = 5;
 const TERMINAL_SHORT = { '5h': '5h', week: 'Wk', context: 'Ctx' };
 const TERMINAL_PART = { chat: 'Chat', setup: 'Setup', tools: 'Tools', memory: 'Memory' };
 const MODES = {
     barbatos: {
-        name: 'Power',
-        job: 'Power: your limits, context and cost',
+        name: 'Reactor',
+        job: 'Reactor: your limits, context and cost',
         pages: [
-            ['power', 'Power'],
+            ['reactor', 'Reactor'],
             ['limits', 'Limits'],
             ['context', 'Context'],
             ['cost', 'Cost'],
         ],
     },
     project19: {
-        name: 'Targets',
-        job: 'Targets: failing checks, steps and files',
+        name: 'Breach',
+        job: 'Breach: failing checks, steps and files',
         pages: [
-            ['targets', 'Targets'],
+            ['breach', 'Breaches'],
+            ['status', 'Status'],
             ['work', 'Work'],
             ['files', 'Files'],
         ],
@@ -65,6 +67,8 @@ const MINI_LIGHT = 64;
 const FULL_LIGHT = 620;
 const CARD_LIGHT = 240;
 const METER_HEIGHT = 0.3;
+const GLOW_DOWN = 0.15;
+const GLOW_ACROSS = 0.35;
 const FILES_SHOWN = 5;
 const NARROW_CHARS = " .,:;·'|ijlI!`";
 const SLIM_CHARS = '()[]{}ftrJ\\/"-*_s?';
@@ -282,10 +286,67 @@ const huntOf = (base, isStuck, { targets: { count }, passing }) => {
     if (base.tone === 'alert' || isStuck)
         return base;
     if (count > 0)
-        return { tone: 'warn', title: `${checksText(count)} failing`, hint: 'Fix writes the prompt for you to send' };
+        return { tone: 'alert', title: `${checksText(count)} failing`, hint: 'Fix writes the prompt for you to send' };
     return passing > 0
-        ? { tone: 'calm', title: 'No targets left', hint: `${checksText(passing)} passing` }
-        : { tone: 'calm', title: 'No targets yet', hint: 'Failed tests and builds are marked here' };
+        ? { tone: 'calm', title: 'No open breaches', hint: `${checksText(passing)} passing` }
+        : { tone: 'calm', title: 'No breaches yet', hint: 'Failed tests and builds are listed here' };
+};
+const partsIn = (size, list) => {
+    const whole = list.reduce((sum, x) => sum + x.n, 0);
+    const cut = list.map(x => (x.n > 0 ? Math.max(1, Math.round((x.n / whole) * size)) : 0));
+    const spare = size - cut.reduce((sum, x) => sum + x, 0);
+    return whole === 0 ? cut : cut.map((x, i) => (i === cut.indexOf(Math.max(...cut)) ? x + spare : x));
+};
+const FILE_BLOCKS = 12;
+const signalsOf = (sum, { targets, passing = 0 }) => {
+    const [failed, done] = [sum?.failed?.count ?? 0, sum?.done ?? 0];
+    const edited = sum?.files.count ?? 0;
+    const isNow = sum?.step?.isNow ?? false;
+    return [
+        {
+            key: 'checks',
+            label: 'Checks',
+            value: String(targets.count),
+            unit: 'failing',
+            tone: targets.count > 0 ? 'alert' : passing > 0 ? 'calm' : 'idle',
+            fact: passing > 0 ? `${passing} passing` : 'None passed yet',
+            meter: [
+                { n: passing, tone: 'calm' },
+                { n: targets.count, tone: 'alert' },
+            ],
+        },
+        {
+            key: 'steps',
+            label: 'Failed steps',
+            value: String(failed),
+            unit: '',
+            tone: failed > 0 ? 'warn' : done > 0 ? 'calm' : 'idle',
+            fact: done > 0 ? `Of ${done} for this prompt` : 'None run yet',
+            meter: [
+                { n: Math.max(0, done - failed), tone: 'calm' },
+                { n: failed, tone: 'warn' },
+            ],
+        },
+        {
+            key: 'edits',
+            label: 'Files edited',
+            value: String(edited),
+            unit: '',
+            tone: edited > 0 ? 'calm' : 'idle',
+            fact: 'In this session',
+            meter: [{ n: Math.min(edited, FILE_BLOCKS), tone: 'calm' }],
+            isCounted: true,
+        },
+        {
+            key: 'claude',
+            label: 'Claude',
+            value: isNow ? 'Working' : 'Waiting',
+            unit: '',
+            tone: isNow ? 'calm' : 'idle',
+            fact: sum?.background || 'Nothing in the background',
+            meter: [{ n: isNow ? 1 : 0, tone: 'calm' }],
+        },
+    ];
 };
 const cache = atom({ plugin: 'twinframe', key: 'cacheLeft' }, { isLong: true, minutesLeft: null, by: '' });
 const deadline = atom({ plugin: 'twinframe', key: 'deadline' }, null);
@@ -355,11 +416,13 @@ const LOOK_WORDS = {
     barbatos: { skin: 'barbatos' },
     project19: { skin: 'project19' },
     ash: { skin: 'project19' },
-    power: { skin: 'barbatos' },
-    targets: { skin: 'project19' },
+    reactor: { skin: 'barbatos' },
+    breach: { skin: 'project19' },
     default: { finish: 'default' },
     solid: { finish: 'solid' },
     catalyst: { finish: 'catalyst' },
+    power: { skin: 'barbatos' },
+    targets: { skin: 'project19' },
     glass: { finish: 'catalyst' },
 };
 const PART_OF = {
@@ -635,7 +698,7 @@ export const register = (on, options) => {
         const coat = coatOf(finish, skin, e.surface);
         const isFull = mode === 'full';
         const isWorn = finish !== 'default';
-        const isPower = skinId === 'barbatos';
+        const isReactor = skinId === 'barbatos';
         const isAlerting = isFull ? await read($, alerts) : true;
         const isOpen = await read($, isPaneOpen);
         const [c, u] = [await read($, cache), await read($, usage)];
@@ -650,8 +713,9 @@ export const register = (on, options) => {
         const passing = added.passing ?? 0;
         const gauges = gaugesOf(c, u, made, sum);
         const base = noticeOf(c, u, e.props.isWorking, sum?.stuck ?? null);
-        const notice = isPower ? base : huntOf(base, e.props.isWorking && (sum?.stuck ?? null) !== null, added);
+        const notice = isReactor ? base : huntOf(base, e.props.isWorking && (sum?.stuck ?? null) !== null, added);
         const slices = slicesOf(made, u.context);
+        const signals = signalsOf(sum, added);
         const columns = e.props.bodyColumns;
         const rows = e.props.scroll.bodyRows;
         const other = SKIN_IDS.find(id => id !== skinId) ?? skinId;
@@ -686,10 +750,18 @@ export const register = (on, options) => {
         if (e.surface === 'terminal') {
             const { Box, Text, Button } = $.ui.resolve(e);
             const { paint } = coat;
-            const press = (key, label, onPress) => (h(Button, { key: key, plain: true, onPress: onPress },
-                h(Text, { color: paint.text }, `[${label}]`)));
-            const tag = (h(Box, { key: "tag", flexShrink: 0 },
-                h(Text, { bold: true, color: isWorn ? skin.tag.color : paint.text }, `${skin.tag.text}${columns >= TERMINAL_CACHED ? ` ${MODES[skinId].name}` : ''}`)));
+            const lit = isReactor ? paint.ink : { ...paint.ink, calm: skin.mark };
+            const press = (key, label, onPress) => (h(Button, { key: key, plain: true, onPress: onPress }, isReactor ? (h(Text, { color: paint.text }, `[${label}]`)) : (h(Text, { color: paint.text },
+                h(Text, { color: "warning" }, "["),
+                label,
+                h(Text, { color: "warning" }, "]")))));
+            const name = columns >= TERMINAL_CACHED ? ` ${MODES[skinId].name}` : '';
+            const tag = (h(Box, { key: "tag", flexShrink: 0 }, isReactor ? (h(Text, { bold: true, color: isWorn ? skin.tag.color : paint.text }, `${skin.tag.text}${name}`)) : (h(Text, { bold: true, color: skin.tag.color },
+                skin.tag.text.slice(0, 1),
+                h(Text, { color: skin.mark }, skin.tag.text.slice(1, -1)),
+                `${skin.tag.text.slice(-1)}${name}`,
+                name && skin.stripe ? ` ${skin.stripe.crimson}` : '',
+                name && skin.stripe ? h(Text, { color: "warning" }, skin.stripe.yellow) : null))));
             const bar = (g, cells) => {
                 const filled = Math.round((g.percent / 100) * cells);
                 return [
@@ -703,7 +775,7 @@ export const register = (on, options) => {
                 const hasBars = columns >= TERMINAL_BARRED;
                 const figure = (key, label, value, tone, meter) => (h(Text, { key: key, wrap: "truncate-end" },
                     h(Text, { color: paint.muted }, `${label} `),
-                    h(Text, { bold: true, color: paint.ink[tone] }, value),
+                    h(Text, { bold: true, color: lit[tone] }, value),
                     meter));
                 return list.map(g => figure(g.key, isTight ? (TERMINAL_SHORT[g.key] ?? g.shortLabel) : g.shortLabel, g.value, g.tone, hasBars ? [' ', ...bar(g, 6)] : null));
             };
@@ -716,29 +788,48 @@ export const register = (on, options) => {
                 return (h(Box, { flexDirection: "row", paddingX: 1, columnGap: isRoomy ? 2 : 1 },
                     figures(columns >= TERMINAL_SPECIAL && columns < TERMINAL_CACHED ? gauges.slice(0, 3) : gauges),
                     columns >= TERMINAL_SPECIAL ? open('barbatos', leftText(added.promptsLeft), leftTone(added.promptsLeft)) : null,
-                    columns >= TERMINAL_SPECIAL ? open('project19', String(added.targets.count), added.targets.count > 0 ? 'warn' : 'idle') : null,
+                    columns >= TERMINAL_SPECIAL ? open('project19', String(added.targets.count), added.targets.count > 0 ? 'alert' : 'idle') : null,
                     h(Box, { flexGrow: 1 }),
                     press('mode', isTight ? '+' : 'More', onMode)));
             }
-            const line = (key, label, text, tone = 'calm') => (h(Text, { key: key, wrap: "truncate-end" },
+            const line = (key, label, text, tone = 'calm', ink = paint.ink) => (h(Text, { key: key, wrap: "truncate-end" },
                 h(Text, { color: paint.muted }, `${label.padEnd(12)}  `),
-                h(Text, { color: paint.ink[tone] }, text)));
+                h(Text, { color: ink[tone] }, text)));
             const isPaired = columns >= TERMINAL_PAIRED;
+            const split = (s) => {
+                if (!s || !isPaired)
+                    return [];
+                const cells = partsIn(TERMINAL_BAR, s.meter);
+                const isEmpty = cells.every(n => n === 0);
+                return [
+                    ...s.meter.map((x, i) => (h(Text, { key: x.tone, color: paint.fill[x.tone] }, BAR_ON.repeat(cells[i] ?? 0)))),
+                    h(Text, { key: "off", color: paint.track }, isEmpty ? BAR_OFF.repeat(TERMINAL_BAR) : ''),
+                    '  ',
+                ];
+            };
             const taken = slices.filter(p => p.id !== 'free');
             const files = sum?.files ?? { count: 0, names: [] };
             const named = files.names.slice(0, 3);
-            const between = isPower
+            const between = isReactor
                 ? [
-                    line('special', 'Power', `${added.promptsLeft === null ? 'Shows after a few prompts' : `${leftText(added.promptsLeft)} prompts left before the 5-hour limit`}${added.last === null ? '' : ` · last one used ${shareText(added.last)}`}`, leftTone(added.promptsLeft)),
+                    line('special', 'Reactor', `${added.promptsLeft === null ? 'Shows after a few prompts' : `${leftText(added.promptsLeft)} prompts left before the 5-hour limit`}${added.last === null ? '' : ` · last one used ${shareText(added.last)}`}`, leftTone(added.promptsLeft)),
                     ...(taken.length > 0 ? [line('parts', 'Filled by', taken.map(p => `${TERMINAL_PART[p.id]} ${fmtCount(p.tokens)}`).join(' · '))] : []),
                     ...costFactsOf(sum).map(f => line(f.key, f.label, f.text, f.tone)),
                 ]
                 : [
-                    line('special', 'Checks', added.targets.count > 0 ? `${added.targets.count} failing: ${added.targets.names.join(', ')}` : passing > 0 ? `${passing} passing, nothing failing` : 'Nothing is failing', added.targets.count > 0 ? 'warn' : passing > 0 ? 'calm' : 'idle'),
+                    line('special', 'Checks', [
+                        ...split(signals[0]),
+                        added.targets.count > 0
+                            ? [`${added.targets.count} failing: ${added.targets.names.join(', ')}`, passing > 0 ? h(Text, { key: "passing", color: lit.calm }, ` · ${passing} passing`) : '']
+                            : passing > 0
+                                ? `${passing} passing, nothing failing`
+                                : 'Nothing is failing',
+                    ], added.targets.count > 0 ? 'alert' : passing > 0 ? 'calm' : 'idle', lit),
+                    line('steps', 'Steps', [...split(signals[1]), (sum?.done ?? 0) > 0 ? `${sum?.failed?.count ?? 0} of ${sum?.done} failed for this prompt` : 'None run yet'], signals[1]?.tone, lit),
                     ...workFactsOf(sum).map(f => line(f.key, f.label, f.text, f.tone)),
                     line('files', 'Files edited', files.count > 0 ? `${files.count}: ${named.join(', ')}${files.count > named.length ? ` and ${files.count - named.length} more` : ''}` : 'None yet', files.count > 0 ? 'calm' : 'idle'),
                 ];
-            const own = isPower
+            const own = isReactor
                 ? [...(canCompactHere || notice.canCompact ? [['compact', 'Compact', onCompact]] : [])]
                 : [
                     ...(notice.canCompact ? [['compact', 'Compact', onCompact]] : []),
@@ -750,7 +841,7 @@ export const register = (on, options) => {
                 [`skin:${other}`, `${MODES[other].name} mode`, onSkin(other)],
                 ['detail', isOpen ? 'Hide activity' : 'Activity', onPane],
                 ['alerts', isAlerting ? 'Alerts on' : 'Alerts off', onAlerts],
-                ['finish:next', isWorn ? 'Default look' : 'Add colour', onFinish(isWorn ? 'default' : 'catalyst')],
+                ...(isReactor ? [['finish:next', isWorn ? 'Default look' : 'Add colour', onFinish(isWorn ? 'default' : 'catalyst')]] : []),
             ];
             const rowsOf = (list) => {
                 let [n, cells] = [1, 0];
@@ -762,11 +853,11 @@ export const register = (on, options) => {
                 return n;
             };
             const roomBeside = () => (rows > 0 ? rows : Infinity) - 1 - rowsOf(controls);
-            while (roomBeside() < (isPower ? 2 : 1) && rowsOf(controls) > 1 && controls.length > own.length + 2)
+            while (roomBeside() < (isReactor ? 2 : 1) && rowsOf(controls) > 1 && controls.length > own.length + 2)
                 controls.pop();
             const room = roomBeside();
             const isStacked = room >= gauges.length;
-            const over = !isPower ? 0 : isStacked ? gauges.length : 1;
+            const over = !isReactor ? 0 : isStacked ? gauges.length : 1;
             return (h(Box, { flexDirection: "column", paddingX: 1 },
                 h(Box, { key: "head", flexDirection: "row", columnGap: columns >= TERMINAL_CACHED ? 2 : 1 },
                     tag,
@@ -775,7 +866,7 @@ export const register = (on, options) => {
                             h(Text, { bold: true, color: paint.ink[notice.tone] }, notice.title),
                             h(Text, { color: paint.muted }, ` · ${notice.hint}`))),
                     press('mode', 'Less', onMode)),
-                !isPower ? null : isStacked ? (gauges.map(g => (h(Text, { key: g.key, wrap: "truncate-end" },
+                !isReactor ? null : isStacked ? (gauges.map(g => (h(Text, { key: g.key, wrap: "truncate-end" },
                     h(Text, { color: paint.muted }, `${g.label.padEnd(12)}  `),
                     bar(g, TERMINAL_BAR),
                     h(Text, { bold: true, color: paint.ink[g.tone] }, `  ${`${g.value}${g.unit ? ` ${g.unit}` : ''}`.padEnd(12)}`),
@@ -787,6 +878,7 @@ export const register = (on, options) => {
         const isDesktop = e.surface === 'desktop';
         const { paint } = coat;
         const isLit = isDesktop && finish === 'catalyst';
+        const face = isDesktop && !isReactor ? plated(paint) : paint;
         const onHead = { text: paint.headText, hover: paint.headHover, lit: paint.headLit, litEdge: paint.headLitEdge };
         const onSheet = { text: paint.text, hover: paint.hover, lit: paint.hover, litEdge: CLEAR };
         const control = (key, name, shown, isOn, face, ground, onPress) => isDesktop ? (h(Button, { key: key, plain: true, label: name, onPress: onPress },
@@ -796,6 +888,29 @@ export const register = (on, options) => {
         const arrow = (color) => h(Svg, { source: chevron(isFull, color), alt: "", width: 14, height: 14 });
         const meter = (g, height) => (h(Box, { ...pill, height: height, backgroundColor: paint.track, overflow: "hidden" },
             h(Box, { height: height, width: `${g.percent}%`, backgroundColor: paint.fill[g.tone] })));
+        const shares = (list, fill, track) => (h(Box, { ...pill, flexDirection: "row", height: METER_HEIGHT, flexShrink: 0, columnGap: 0.25, backgroundColor: track, overflow: "hidden" }, partsIn(100, list).map((width, i) => {
+            const tone = list[i]?.tone ?? 'idle';
+            return width === 0 ? null : h(Box, { key: tone, height: METER_HEIGHT, flexGrow: width, flexShrink: 1, width: 0, backgroundColor: fill[tone] });
+        })));
+        const tube = (list) => {
+            const lit = partsIn(100, list).flatMap((width, i) => (width === 0 ? [] : [{ width, tone: list[i]?.tone ?? 'idle' }]));
+            const [first, last] = [lit[0]?.tone ?? 'idle', lit[lit.length - 1]?.tone ?? 'idle'];
+            const row = (height, colors) => lit.map(({ width, tone }) => h(Box, { key: tone, height: height, flexGrow: width, flexShrink: 1, width: 0, backgroundColor: colors[tone] }));
+            const tall = METER_HEIGHT + 2 * GLOW_DOWN;
+            return (h(Box, { key: "meter", flexDirection: "column", flexShrink: 0 },
+                isDesktop ? (h(Box, { key: "glow", ...pill, position: "absolute", top: -GLOW_DOWN, left: -GLOW_ACROSS, right: -GLOW_ACROSS, height: tall, flexDirection: "row", overflow: "hidden" },
+                    h(Box, { key: "start", height: tall, width: GLOW_ACROSS, flexShrink: 0, backgroundColor: ARMOUR.glow[first] }),
+                    h(Box, { key: "shares", flexDirection: "row", flexGrow: 1, flexShrink: 1, minWidth: 0 }, row(tall, ARMOUR.glow)),
+                    h(Box, { key: "end", height: tall, width: GLOW_ACROSS, flexShrink: 0, backgroundColor: ARMOUR.glow[last] }))) : null,
+                h(Box, { key: "bar", ...pill, flexDirection: "row", height: METER_HEIGHT, flexShrink: 0, columnGap: 0.25, backgroundColor: isDesktop && first !== 'idle' ? CLEAR : ARMOUR.track, overflow: "hidden" },
+                    isDesktop ? h(Box, { key: "over", position: "absolute", top: 0, left: 0, width: 0, height: 0 }) : null,
+                    row(METER_HEIGHT, ARMOUR.fill))));
+        };
+        const blocks = (n) => (h(Box, { key: "meter", flexDirection: "row", height: METER_HEIGHT, flexShrink: 0, columnGap: 1.1 }, Array.from({ length: Math.max(1, n) }, (_, i) => (h(Box, { key: `block:${i}`, height: METER_HEIGHT, width: 1.6, flexShrink: 1 },
+            isDesktop && n > 0 ? (h(Box, { key: "glow", ...pill, position: "absolute", top: -GLOW_DOWN, left: -GLOW_ACROSS, right: -GLOW_ACROSS, height: METER_HEIGHT + 2 * GLOW_DOWN, backgroundColor: ARMOUR.glow.calm })) : null,
+            h(Box, { key: "bar", ...pill, height: METER_HEIGHT, flexGrow: 1, backgroundColor: n > 0 ? ARMOUR.fill.calm : ARMOUR.track }, isDesktop ? h(Box, { key: "over", position: "absolute", top: 0, left: 0, width: 0, height: 0 }) : null))))));
+        const stripe = isDesktop ? (h(Box, { key: "stripe", position: "absolute", top: 0, left: 1.6 },
+            h(Svg, { source: STRIPE, alt: "", width: 72, height: 5 }))) : null;
         const sheet = (height, content) => (h(Box, { flexDirection: "column", borderStyle: "round", borderColor: paint.edge, backgroundColor: paint.sheet, paddingX: 0, paddingY: 0, overflow: "hidden" },
             isLit ? (h(Box, { key: "light", position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
                 h(Svg, { source: backdrop(skin, height), alt: "", width: SPAN, height: height }))) : null,
@@ -817,6 +932,7 @@ export const register = (on, options) => {
                     h(Box, { key: `open:${id}:face`, flexDirection: "row", alignItems: "center", columnGap: 0.5, paddingX: isNarrow ? 0.2 : 'xs', paddingY: isInline ? 0.3 : 0, borderStyle: "round", borderColor: CLEAR, backgroundColor: CLEAR, hover: { backgroundColor: paint.hover } }, face))) : (h(Box, { key: `open:${id}`, flexDirection: "row", alignItems: "center", columnGap: 0.5 }, face));
             };
             return sheet(MINI_LIGHT, h(Box, { flexDirection: "row", alignItems: "stretch" },
+                isReactor ? null : stripe,
                 h(Box, { key: "gauges", flexDirection: "row", flexGrow: 1, flexShrink: 1, minWidth: 0, alignItems: "center", columnGap: columns >= GRAPHICAL_WORDED ? 3 : isNarrow ? 0.75 : 2, paddingX: isNarrow ? 'xs' : 'md', paddingY: 0.6 }, gauges.map(g => (h(Box, { key: g.key, flexDirection: "column", flexGrow: 1, flexShrink: 1, ...(columns >= GRAPHICAL_WORDED ? { width: '25%' } : {}), minWidth: 0, rowGap: 0.2 },
                     h(Box, { flexDirection: isInline ? 'row' : 'column', alignItems: isInline ? 'center' : 'stretch', justifyContent: "space-between", columnGap: 1 },
                         h(Text, { size: "caption", color: paint.muted, wrap: "truncate-end" }, g.shortLabel),
@@ -826,7 +942,7 @@ export const register = (on, options) => {
                     meter(g, 0.2))))),
                 h(Box, { key: "special", flexDirection: isInline ? 'row' : 'column', alignItems: isInline ? 'center' : 'flex-start', justifyContent: "center", flexShrink: 0, columnGap: 0.5, rowGap: 0 },
                     chip('barbatos', leftText(added.promptsLeft), added.promptsLeft === null ? '' : 'prompts', leftTone(added.promptsLeft)),
-                    chip('project19', String(added.targets.count), 'failing', added.targets.count > 0 ? 'warn' : 'idle')),
+                    chip('project19', String(added.targets.count), 'failing', added.targets.count > 0 ? 'alert' : 'idle')),
                 h(Box, { key: "more", flexDirection: "row", alignItems: "center", flexShrink: 0, paddingX: isNarrow ? 0.1 : 0.5 }, control('mode', 'Show details', 'Details', false, isInline ? [word('Details', onSheet), arrow(paint.icon)] : arrow(paint.icon), onSheet, onMode))));
         }
         const group = (key, controls) => (h(Box, { key: key, flexDirection: "row", alignItems: "center", flexShrink: 0, columnGap: 0.25, paddingX: 0.25, paddingY: 0.2, borderStyle: "round", borderColor: paint.headEdge, backgroundColor: paint.headGroup }, controls));
@@ -856,7 +972,7 @@ export const register = (on, options) => {
                     control('mode', 'Minimize', 'Minimize', false, isSpelled ? [word('Minimize', onHead), arrow(paint.headIcon)] : arrow(paint.headIcon), onHead, onMode),
                 ])),
             isRoomy || rows < NOTICE_ROWS ? null : said));
-        const card = { borderStyle: 'round', borderColor: paint.cardEdge, backgroundColor: paint.card, paddingX: isNarrow ? 'xs' : 'md', paddingY: 0.5, overflow: 'hidden' };
+        const card = { borderStyle: 'round', borderColor: face.cardEdge, backgroundColor: face.card, paddingX: isNarrow ? 'xs' : 'md', paddingY: 0.5, overflow: 'hidden' };
         const tile = (g) => (h(Box, { key: g.key, ...card, flexDirection: "column", justifyContent: "space-between", flexGrow: 1, flexShrink: 1, width: "25%", minWidth: 0, rowGap: 0.3 },
             h(Box, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 1 },
                 h(Text, { size: "caption", color: paint.muted, wrap: "truncate-end" }, isNarrow ? g.shortLabel : g.label),
@@ -869,19 +985,19 @@ export const register = (on, options) => {
                 h(Text, { size: "caption", color: paint.muted, tabular: true, wrap: "truncate-end" }, g.fact || ' '),
                 h(Text, { size: "caption", color: g.isLoud ? paint.ink[g.tone === 'alert' ? 'alert' : 'warn'] : paint.muted, tabular: true, wrap: "truncate-end" }, g.outcome || ' '))));
         const row = (key, list) => (h(Box, { key: key, flexDirection: "row", flexGrow: 1, columnGap: CARD_GAP_ACROSS }, list.map(tile)));
-        const title = (text) => (h(Text, { size: "footnote", weight: "semibold", color: paint.text, wrap: "truncate-end" }, text));
+        const title = (text) => (h(Text, { size: "footnote", weight: "semibold", color: face.text, wrap: "truncate-end" }, text));
         const aside = (key, name, shown, onPress) => isDesktop ? (h(Button, { key: key, plain: true, label: name, onPress: onPress },
-            h(Box, { key: `${key}:face`, borderStyle: "round", borderColor: CLEAR, backgroundColor: CLEAR, hover: { backgroundColor: paint.hover }, paddingX: "xs", paddingY: 0 },
-                h(Text, { size: "caption", weight: "medium", color: paint.muted }, shown)))) : (h(Button, { key: key, plain: true, label: shown, onPress: onPress }));
-        const note = (key, text, tone) => (h(Text, { key: key, size: "caption", color: tone ? paint.ink[tone] : paint.muted, tabular: true, wrap: "truncate-end" }, text || ' '));
+            h(Box, { key: `${key}:face`, borderStyle: "round", borderColor: CLEAR, backgroundColor: CLEAR, hover: { backgroundColor: face.hover }, paddingX: "xs", paddingY: 0 },
+                h(Text, { size: "caption", weight: "medium", color: face.muted }, shown)))) : (h(Button, { key: key, plain: true, label: shown, onPress: onPress }));
+        const note = (key, text, tone) => (h(Text, { key: key, size: "caption", color: tone ? face.ink[tone] : face.muted, tabular: true, wrap: "truncate-end" }, text || ' '));
         const titled = (text, button) => (h(Box, { key: "title", flexDirection: "row", alignItems: "center", columnGap: 1 },
             h(Box, { flexGrow: 1, flexShrink: 1, minWidth: 0 }, title(text)),
             button));
         const list = (facts) => (h(Box, { key: "facts", flexDirection: "column", rowGap: 0.15 }, facts.map(f => (h(Box, { key: f.key, flexDirection: "row", columnGap: 1 },
             h(Box, { width: isWhole || isPair ? 9 : isNarrow ? 11 : 13, flexShrink: 0 },
-                h(Text, { size: "caption", color: paint.muted, wrap: "truncate-end" }, f.label)),
+                h(Text, { size: "caption", color: face.muted, wrap: "truncate-end" }, f.label)),
             h(Box, { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-                h(Text, { size: "caption", weight: "medium", tabular: true, color: paint.ink[f.tone], wrap: "truncate-end" }, f.text)))))));
+                h(Text, { size: "caption", weight: "medium", tabular: true, color: face.ink[f.tone], wrap: "truncate-end" }, f.text)))))));
         const panel = (key, whole, part, content) => (h(Box, { key: key, ...card, flexDirection: "column", rowGap: 0.4, width: isWhole ? whole : isPair ? part : '100%', flexGrow: 1, flexShrink: 1, minWidth: 0 }, content));
         const taken = slices.filter(p => p.id !== 'free');
         const makeup = panel('parts', '32%', '100%', [
@@ -895,8 +1011,8 @@ export const register = (on, options) => {
             note('tip', tipOf(made) || 'Shows after the first reply'),
         ]);
         const tone = leftTone(added.promptsLeft);
-        const power = panel('special', '26%', '38%', [
-            titled('Power reserve', null),
+        const reactor = panel('special', '26%', '38%', [
+            titled('Reactor charge', null),
             h(Text, { key: "left", size: "heading", weight: "semibold", tabular: true, color: paint.ink[tone], wrap: "truncate-end" },
                 added.promptsLeft === null ? 'Measuring' : leftText(added.promptsLeft),
                 added.promptsLeft === null ? null : h(Text, { size: "caption", weight: "regular", color: paint.muted }, ' prompts left')),
@@ -907,16 +1023,19 @@ export const register = (on, options) => {
                 note('each', added.each === null ? '' : `About ${shareText(added.each)} each`),
                 tone === 'warn' || tone === 'alert' ? note('tip', 'A lighter model lasts longer', 'warn') : null),
         ]);
-        const more = added.targets.count - added.targets.names.length;
-        const targets = panel('special', '36%', '50%', [
-            titled('Marked targets', added.targets.count > 0
+        const isMetered = !isWhole && added.targets.count + passing > 0;
+        const names = added.targets.names.slice(0, isMetered && added.targets.count > NAMES_BELOW_METER ? NAMES_BELOW_METER - 1 : undefined);
+        const more = added.targets.count - names.length;
+        const breach = panel('special', '36%', '50%', [
+            titled('Open breaches', added.targets.count > 0
                 ? aside('fix', 'Write a prompt that asks Claude to fix these', 'Fix', onFix)
                 : aside('check', 'Write a prompt that asks Claude to run every check', 'Run checks', onCheck)),
+            isMetered && signals[0] ? (isDesktop ? tube(signals[0].meter) : h(Box, { key: "meter", flexDirection: "column", flexShrink: 0 }, shares(signals[0].meter, face.fill, face.track))) : null,
             added.targets.count === 0 ? (h(Box, { key: "none", flexDirection: "column" },
-                note('clear', 'Nothing is failing', 'calm'),
-                h(Text, { size: "caption", color: paint.muted, wrap: "wrap" }, "Failed tests, builds and checks stay here until they pass."))) : (h(Box, { key: "marked", flexDirection: "column", rowGap: 0.15 },
-                added.targets.names.map(name => (h(Box, { key: name, flexDirection: "row", alignItems: "center", columnGap: 0.9 },
-                    h(Box, { width: 1, height: 0.4, flexShrink: 0, ...pill, backgroundColor: paint.fill.alert }),
+                note('clear', passing > 0 ? `Nothing is failing, ${passing} passing` : 'Nothing is failing', 'calm'),
+                h(Text, { size: "caption", color: face.muted, wrap: "wrap" }, "Failed tests, builds and checks stay here until they pass."))) : (h(Box, { key: "marked", flexDirection: "column", rowGap: 0.15 },
+                names.map(name => (h(Box, { key: name, flexDirection: "row", alignItems: "center", columnGap: 0.9 },
+                    h(Box, { width: 1, height: 0.4, flexShrink: 0, ...pill, backgroundColor: face.fill.alert }),
                     h(Box, { flexGrow: 1, flexShrink: 1, minWidth: 0 }, note(name, name, 'calm'))))),
                 more > 0 ? note('more', `and ${more} more`) : null)),
         ]);
@@ -932,31 +1051,39 @@ export const register = (on, options) => {
                 isLong ? note('more', `and ${edited.count - listed.length} more`) : null,
                 edited.count === 0 ? note('none', 'None yet') : null),
         ]);
-        const count = (key, label, value, unit, tone, fact) => (h(Box, { key: key, ...card, flexDirection: "column", flexGrow: 1, flexShrink: 1, width: "25%", minWidth: 0, rowGap: 0.2 },
-            h(Text, { size: "caption", color: paint.muted, wrap: "truncate-end" }, label),
-            h(Text, { size: "heading", weight: "semibold", tabular: true, color: paint.ink[tone], wrap: "truncate-end" },
-                value,
-                unit ? h(Text, { size: "caption", weight: "regular", color: paint.muted }, ` ${unit}`) : null),
-            note('fact', fact)));
-        const failedSteps = sum?.failed?.count ?? 0;
-        const isWorkingNow = sum?.step?.isNow ?? false;
-        const counts = (h(Box, { key: "all", flexDirection: "row", columnGap: CARD_GAP_ACROSS }, [
-            count('checks', 'Checks', String(added.targets.count), 'failing', added.targets.count > 0 ? 'warn' : 'idle', passing > 0 ? `${passing} passing` : 'None passed yet'),
-            count('steps', 'Failed steps', String(failedSteps), '', failedSteps > 0 ? 'warn' : 'idle', 'Since your last message'),
-            count('edits', 'Files edited', String(edited.count), '', edited.count > 0 ? 'calm' : 'idle', 'In this session'),
-            count('claude', 'Claude', isWorkingNow ? 'Working' : 'Waiting', '', isWorkingNow ? 'calm' : 'idle', sum?.background || 'Nothing in the background'),
-        ]));
-        const gaugeCards = isRoomy ? (row('all', gauges)) : (h(Box, { key: "all", flexDirection: "column", flexGrow: 1, rowGap: CARD_GAP_DOWN },
-            row('limits', gauges.slice(0, 2)),
-            row('chat', gauges.slice(2))));
+        const signal = (s) => (h(Box, { key: s.key, ...card, borderColor: ARMOUR.edge, backgroundColor: ARMOUR.ground, flexDirection: "column", justifyContent: "space-between", flexGrow: 1, flexShrink: 1, width: "25%", minWidth: 0, rowGap: 0.4 },
+            stripe,
+            h(Box, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 1 },
+                h(Text, { size: "caption", color: ARMOUR.label, wrap: "truncate-end" }, s.label),
+                h(Box, { flexShrink: 0 },
+                    h(Text, { size: "heading", weight: "semibold", tabular: true, color: ARMOUR.ink[s.tone] },
+                        s.value,
+                        s.unit ? h(Text, { size: "caption", weight: "regular", color: ARMOUR.label }, ` ${s.unit}`) : null))),
+            s.isCounted ? blocks(s.meter[0]?.n ?? 0) : tube(s.meter),
+            h(Text, { size: "caption", color: ARMOUR.label, tabular: true, wrap: "truncate-end" }, s.fact)));
+        const signalRow = (key, list) => (h(Box, { key: key, flexDirection: "row", flexGrow: 1, columnGap: CARD_GAP_ACROSS }, list.map(signal)));
+        const fourOf = (rowOf, list) => isRoomy ? (rowOf('all', list)) : (h(Box, { key: "all", flexDirection: "column", flexGrow: 1, rowGap: CARD_GAP_DOWN },
+            rowOf('first', list.slice(0, 2)),
+            rowOf('second', list.slice(2))));
+        const gaugeCards = fourOf(row, gauges);
+        const lit = fourOf(signalRow, signals);
         const tabs = (h(Box, { key: "tabs", flexDirection: "row", flexShrink: 0, columnGap: 0.5 }, pages.map(([id, name]) => control(`page:${id}`, `Show ${name.toLowerCase()}`, name, id === shown, word(name, onSheet), onSheet, async () => {
             await update($, page, () => id);
         }))));
         return sheet(FULL_LIGHT, h(Box, { flexDirection: "column" },
             head,
             h(Box, { key: "body", flexDirection: "column", paddingX: isNarrow ? 'xs' : 'md', paddingTop: isLit && isWhole ? 0.1 : isWhole ? 0.7 : 0.4, paddingBottom: 0.7, rowGap: isWhole ? CARD_GAP_DOWN : 0.4 },
-                !isWhole ? tabs : isPower ? gaugeCards : counts,
-                isWhole ? (h(Box, { key: "lower", flexDirection: "row", columnGap: CARD_GAP_ACROSS }, isPower ? [power, slices.length > 0 ? makeup : null, spending] : [targets, work, files])) : (h(Box, { key: "page", flexDirection: "row", height: PAGE_ROWS, flexShrink: 0, columnGap: CARD_GAP_ACROSS }, { power: isPair ? [power, spending] : power, limits: gaugeCards, context: makeup, cost: spending, targets: isPair ? [targets, work] : targets, work, files }[shown ?? 'power'])))));
+                !isWhole ? tabs : isReactor ? gaugeCards : lit,
+                isWhole ? (h(Box, { key: "lower", flexDirection: "row", columnGap: CARD_GAP_ACROSS }, isReactor ? [reactor, slices.length > 0 ? makeup : null, spending] : [breach, work, files])) : (h(Box, { key: "page", flexDirection: "row", height: PAGE_ROWS, flexShrink: 0, columnGap: CARD_GAP_ACROSS }, {
+                    reactor: isPair ? [reactor, spending] : reactor,
+                    limits: gaugeCards,
+                    context: makeup,
+                    cost: spending,
+                    breach: isPair ? [breach, work] : breach,
+                    status: lit,
+                    work,
+                    files,
+                }[shown ?? 'reactor'])))));
     });
 };
 const PANE = 'twinframe';
@@ -1672,6 +1799,7 @@ async function summaryOf($) {
     const edited = [...new Set(callList.filter(c => EDITS.has(c.tool) && c.status === 'ok' && c.target).map(c => c.target).reverse())];
     const failed = callList.filter(c => (c.status === 'error' || c.status === 'denied') && c.startedAt >= (latest?.startedAt ?? 0));
     const lastFailed = failed.at(-1);
+    const done = callList.filter(c => c.status !== 'running' && c.startedAt >= (latest?.startedAt ?? 0)).length;
     const agentsOn = agentList.filter(a => a.status === 'running').length;
     const commandsOn = callList.filter(c => c.status === 'background').length;
     const minutes = Math.floor(t.durationMs / 60_000);
@@ -1690,6 +1818,7 @@ async function summaryOf($) {
                     ? { isNow: false, isFailed: call.status === 'error' || call.status === 'denied', text: stepText(call) }
                     : null,
         files: { count: edited.length, names: edited.slice(0, FILES_NAMED) },
+        done,
         failed: lastFailed ? { count: failed.length, last: lastFailed.target || toolName(lastFailed.tool) } : null,
         background: [agentsOn > 0 && plural(agentsOn, 'subagent'), commandsOn > 0 && plural(commandsOn, 'command')].filter(Boolean).join(', '),
         worked: t.prompts > 0 ? `${minutes > 0 ? fmtUntil(minutes * 60_000) : 'Under a minute'} over ${plural(t.prompts, 'prompt')}` : '',

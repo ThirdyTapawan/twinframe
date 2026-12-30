@@ -58,7 +58,7 @@ else
 fi
 
 say "" "Done. Open a new Claude Code session: the band is above the prompt."
-say "Type  /frame barbatos  for Power,  /frame ash  for Targets."
+say "Type  /frame reactor  for your limits,  /frame breach  for what is failing."
 if has session-band; then
   say "" "You also have session-band. If you see two bands, turn it off with:" "  claude plugin disable session-band@session-band"
 fi
